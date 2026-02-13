@@ -18,7 +18,7 @@ getFreePort() {
     echo $port
 }
 
-stopContainer() {
+stopJupyter() {
     local container_ids=$(podman ps -aq --filter "ancestor=jupyter-container")
     
     # Stop all containers related to the jupyter-container image
@@ -30,7 +30,7 @@ stopContainer() {
     echo "All containers related to jupyter-container have been stopped."
 }
 
-runContainer() {
+runJupyter() {
     # I was having problems with SELinux to add volumes, so I added the :Z option
     # To see more, check: https://blog.christophersmart.com/2021/01/31/podman-volumes-and-selinux/
     podman run -p $(getFreePort):8888 -v "$SCRIPT_DIR/myNotes:/myNotes:Z" jupyter-container
