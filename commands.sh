@@ -2,7 +2,7 @@
 # Source this file to set up the environment
 
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+JUPYTR_CONT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 
 buildContainer() {
     podman build -t jupyter-container .
@@ -33,9 +33,19 @@ stopJupyter() {
 runJupyter() {
     # I was having problems with SELinux to add volumes, so I added the :Z option
     # To see more, check: https://blog.christophersmart.com/2021/01/31/podman-volumes-and-selinux/
-    podman run -p $(getFreePort):8888 -v "$SCRIPT_DIR/myNotes:/myNotes:Z" jupyter-container
+    podman run -p $(getFreePort):8888 \
+        -v "$JUPYTR_CONT_DIR/myNotes:/myNotes:Z" \
+        --device nvidia.com/gpu=all \
+        --security-opt=label=disable \
+        jupyter-container \
+        /venv/bin/jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root
 
-    echo "Container was built from the Containerfile in $SCRIPT_DIR and is now running."
+    if [ $? -ne 0 ]; then
+        echo "Failed to run the container. Please check the error messages above."
+        exit 1
+    fi
+    
+    echo "Container was built from the Containerfile in $JUPYTR_CONT_DIR and is now running."
     echo "Container is running. Access Jupyter Notebook at http://localhost:$(getFreePort)"
 
 }
