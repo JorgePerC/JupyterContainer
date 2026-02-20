@@ -34,11 +34,11 @@ runJupyter() {
     # I was having problems with SELinux to add volumes, so I added the :Z option
     # To see more, check: https://blog.christophersmart.com/2021/01/31/podman-volumes-and-selinux/
     podman run -p $(getFreePort):8888 \
-        -v "$JUPYTR_CONT_DIR/myNotes:/myNotes:Z" \
+        -v "$JUPYTR_CONT_DIR/myNotes:/workspace/myNotes:Z" \
         --device nvidia.com/gpu=all \
         --security-opt=label=disable \
         jupyter-container \
-        /venv/bin/jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root
+        jupyter lab --ip=0.0.0.0 --no-browser --port=8888 --allow-root
 
     if [ $? -ne 0 ]; then
         echo "Failed to run the container. Please check the error messages above."
