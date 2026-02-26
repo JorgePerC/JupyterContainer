@@ -1,56 +1,44 @@
 # Define tensorflo runtime as base image
 # Note that this was built to also include cuda 
-FROM nvcr.io/nvidia/tensorflow:25.02-tf2-py3
+FROM docker.io/nvidia/cuda:13.1.1-base-ubuntu22.04 
+
+## Set environment variables for apt to be noninteractive
+ARG DEBIAN_FRONTEND noninteractive
+ARG DEBCONF_NONINTERACTIVE_SEEN true
+
+# Copy the tzdata configuration file
+COPY ./tzdata.config /tmp/tzdata.config
+
+# Clear timezone configuration to avoid conflicts
+# Set the timezone
+RUN rm -f /etc/timezone /etc/localtime && \
+    debconf-set-selections /tmp/tzdata.config
+
+# Install tzdata and set the timezone
+RUN apt-get update && apt-get install -y tzdata locales
 
 
-## ===============================
-# Install additional dependencies in environment
-## ===============================
-# Copy the current directory contents into the container 
-COPY ./myNotes/requirements.txt .
+RUN locale-gen en_US en_US.UTF-8 && \
+    update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
 
-# Install any needed packages specified in requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+ENV LANG=en_US.UTF-8
 
-## ===============================
-# Install OpenCV
-## ===============================
-WORKDIR /opt
 
-RUN git clone --depth 1 --branch 4.11.0 https://github.com/opencv/opencv.git && \
-    git clone --depth 1 --branch 4.11.0 https://github.com/opencv/opencv_contrib.git
+RUN apt install software-properties-common -y && \
+    add-apt-repository universe
 
-WORKDIR /opt/opencv/build
 
-RUN cmake -D CMAKE_BUILD_TYPE=Release \
-          -D CMAKE_INSTALL_PREFIX=/usr/local \
-          -D OPENCV_EXTRA_MODULES_PATH=/opt/opencv_contrib/modules \
-          -D WITH_CUDA=ON \
-          -D WITH_CUDNN=ON \
-          -D OPENCV_DNN_CUDA=ON \
-          -D ENABLE_FAST_MATH=1 \
-          -D CUDA_FAST_MATH=1 \
-          -D BUILD_TESTS=OFF \
-          -D BUILD_EXAMPLES=OFF \
-          -D BUILD_opencv_python3=ON \
-          -D PYTHON3_EXECUTABLE=$(which python) \
-          .. && \
-    make -j$(nproc) && \
-    make install && \
-    ldconfig
+RUN apt update && apt install curl -y
+# STEP 1: Fetch ROS_APT_SOURCE_VERSION dynamically
+RUN ROS_APT_SOURCE_VERSION=$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F "tag_name" | awk -F\" '{print $4}') && \
+    echo "ROS_APT_SOURCE_VERSION=${ROS_APT_SOURCE_VERSION}" && \
+    curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+RUN dpkg -i /tmp/ros2-apt-source.deb
 
-RUN rm -rf /opt/opencv /opt/opencv_contrib
 
-## ===============================
-# Make Jupyter Notebook available 
-## ===============================
+RUN apt update && apt upgrade -y
 
-# Move back to workspace
-WORKDIR /workspace
 
-# Make port 8888 available to the world outside this container
-EXPOSE 8888
+RUN apt install ros-humble-desktop -y
 
-# Run Jupyter Notebook when the container launches
-# Verify the installation:
-CMD ["python", "-c", "import tensorflow as tf; print(tf.config.list_physical_devices('GPU'))"]
+RUN echo "source /opt/ros/humble/setup.bash" > ~/.bashrc

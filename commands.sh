@@ -45,7 +45,7 @@ runJupyter() {
     fi
 
     # If runnig container, don't do anything
-    runningContsID=$(podman ps -aq --filter "ancestor=jupyter-container" --filter "status=running")
+    runningContsID=$(podman ps -aq --filter "ancestor=jupyter-container")
 
     while IFS= read -r contId; do
         if podman inspect "$contId" | jq -e --arg p "$mount_dir" '.[0].Mounts[].Source == $p' >/dev/null; then
