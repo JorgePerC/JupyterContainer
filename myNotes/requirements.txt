@@ -1,6 +1,6 @@
+# Core data science 
 numpy==1.26.4
 scipy==1.12.0
-keras
 matplotlib
 seaborn
 scikit-learn
@@ -14,3 +14,13 @@ xgboost
 ipython
 jupyterlab
 ipykernel
+
+# Machine learning
+keras
+transformers
+tensorboard
+
+# Jupyter 
+jupyterlab-lsp
+python-lsp-server
+jupyterlab_code_formatter
