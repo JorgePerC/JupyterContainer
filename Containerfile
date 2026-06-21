@@ -1,29 +1,41 @@
-# Define tensorflo runtime as base image
-# Note that this was built to also include cuda 
-FROM nvcr.io/nvidia/tensorflow:25.02-tf2-py3
+#Start with the official CUDA base image (this also includes NVIDIA drivers)
+FROM nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04 AS cuda-base
 
-
-## ===============================
-# Install additional dependencies in environment
-## ===============================
-# Copy the current directory contents into the container 
-COPY ./myNotes/requirements.txt .
-
-# Install any needed packages specified in requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-
-## ===============================
-# Install OpenCV
-## ===============================
+RUN echo "Building OpenCV..."  
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    libopenexr-dev \
+    libilmbase-dev \
+    libglew-dev \
+    libavif-dev \
+    libtiff-dev \
+    libjpeg-dev \
+    libpng-dev \
+    libavcodec-dev \
+    libavformat-dev \
+    libswscale-dev \
+    libv4l-dev \
+    libxvidcore-dev \
+    libx264-dev \
+    libopenjp2-7-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt
-
-RUN git clone --depth 1 --branch 4.11.0 https://github.com/opencv/opencv.git && \
-    git clone --depth 1 --branch 4.11.0 https://github.com/opencv/opencv_contrib.git
+RUN git clone --depth 1 --branch 4.13.0 https://github.com/opencv/opencv.git && \
+    git clone --depth 1 --branch 4.13.0 https://github.com/opencv/opencv_contrib.git
 
 WORKDIR /opt/opencv/build
-
 RUN cmake -D CMAKE_BUILD_TYPE=Release \
+          -D OPENCV_DOWNLOAD_PATH=/tmp/opencv-cache \
           -D CMAKE_INSTALL_PREFIX=/usr/local \
+          -D CMAKE_CXX_STANDARD=17 \
+          -D CMAKE_CXX_STANDARD_REQUIRED=ON \
+          -D CMAKE_CUDA_STANDARD=17 \
+          -D CMAKE_CUDA_STANDARD_REQUIRED=ON \
+          -D CMAKE_CXX_EXTENSIONS=OFF \
+          -D CUDA_NVCC_FLAGS="--std=c++17" \
           -D OPENCV_EXTRA_MODULES_PATH=/opt/opencv_contrib/modules \
           -D WITH_CUDA=ON \
           -D WITH_CUDNN=ON \
@@ -39,18 +51,31 @@ RUN cmake -D CMAKE_BUILD_TYPE=Release \
     make install && \
     ldconfig
 
+#Clean up source to save space
 RUN rm -rf /opt/opencv /opt/opencv_contrib
 
-## ===============================
-# Make Jupyter Notebook available 
-## ===============================
+# Now install the TensorFlow image on top of the CUDA base image
+FROM tensorflow/tensorflow:latest-gpu-jupyter
+COPY --from=cuda-base /usr/local /usr/local
 
-# Move back to workspace
+# Install OpenCV with CUDA support (if needed as backup)
+## ===============================
+# Copy the current directory contents into the container 
+COPY ./myNotes/requirements.txt .
+
+# Install any needed packages specified in requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+## ===============================
+# Install OpenCV
+## ===============================
+RUN pip install opencv-python-headless==4.11.0.86
+
+# Set working directory for the workspace
 WORKDIR /workspace
 
-# Make port 8888 available to the world outside this container
+# Expose the Jupyter Notebook port
 EXPOSE 8888
 
-# Run Jupyter Notebook when the container launches
-# Verify the installation:
-CMD ["python", "-c", "import tensorflow as tf; print(tf.config.list_physical_devices('GPU'))"]
+# Default command to check GPU availability
+CMD ["python", "-c", " jupyter lab --ip=0.0.0.0 --no-browser --port=8888 --allow-root"]
